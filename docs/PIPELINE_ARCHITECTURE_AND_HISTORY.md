@@ -191,3 +191,50 @@ If your teammate wants to view the raw conversation history, tool calls, and tho
 - **Root Cause & Team Assessment Artifacts**:
   `C:\Users\KIIT0001\.gemini\antigravity\brain\f8357cbb-8a43-4e52-8900-6cda1ca72591\root-cause-analysis.md`
   `C:\Users\KIIT0001\.gemini\antigravity\brain\f8357cbb-8a43-4e52-8900-6cda1ca72591\team-assessment.md`
+
+---
+
+## 7. Feature Audit Matrix: Working, Simulated & Pending Features
+
+Below is the verified classification of all project capabilities resulting from the pre-deployment system audit:
+
+### A. Fully Working Features (Verified & Operational)
+- **Interactive Telematics Map**: Leaflet-based map with animated vehicle markers along Indian logistics corridors, custom status icons, and route polyline rendering.
+- **Simulation Control Suite**:
+  - **Play / Resume (`POST /api/simulator/start`)**: Starts background telematics loop broadcasting over WebSockets.
+  - **Pause / Stop (`POST /api/simulator/stop`)**: Pauses loop without dropping active WebSocket connections.
+  - **Step (`POST /api/simulator/step`)**: Advances all active shipments by exactly one waypoint milestone, writes tracking events to DB, and updates frontend state.
+  - **Refresh (`POST /api/simulator/refresh`)**: Advances/recycles delivered shipments with new tracking numbers, fresh coordinates, weights, and values without database duplication.
+  - **Speed Selector (`POST /api/simulator/speed`)**: 1x, 2x, 5x telematics speed multiplier.
+  - **Reset (`POST /api/simulator/reset`)**: Re-seeds demo shipments back to starting hub coordinates.
+- **Delay Anomaly Injection Modal**: 5 realistic disruption scenarios (Monsoon rainfall/flooding, traffic bottlenecks, vehicle breakdown, warehouse sorting backlog, route diversion) that recompute delay risk (`HIGH`/`CRITICAL`), update status to `DELAYED` or `AT_WAREHOUSE`, persist alerts in the database, and broadcast alerts across WebSockets.
+- **Tracking Event Logging**: Every shipment status change or milestone movement automatically persists a `ShipmentEvent` with location name, coordinates, event type, description, and ISO timestamp.
+- **Data Persistence**: SQLite/PostgreSQL persistence preserves shipments, events, and alerts across browser refreshes and backend process restarts.
+- **Analytics View (`/analytics`)**: Dedicated dashboard rendering KPI counters, carrier SLA rankings, Indian route delay cards, and warehouse bottlenecks.
+- **Multi-Model Machine Learning Engine**:
+  - Pre-trained XGBoost Classifier (`ml/models/delay_classifier/model.joblib`) predicting delay risk and probability.
+  - Pre-trained Random Forest Regressor (`ml/models/delay_regressor/model.joblib`) estimating delay hours.
+  - REST API endpoint `POST /api/predict/delay` returning delay probability, predicted delay hours, and contributing risk factors.
+  - Benchmark performance endpoint `GET /api/ml/model-performance` comparing Logistic Regression, Random Forest, and XGBoost.
+- **Data Warehouse & ETL Pipeline**:
+  - Star-schema dimensional model with 6 dimension tables (`dim_carrier`, `dim_warehouse`, `dim_route`, `dim_weather`, `dim_time`, `dim_shipment`) and 1 fact table (`fact_shipment_events`).
+  - Automated ETL runner (`etl/pipeline.py`) extracting raw CSV data, deriving metrics, and idempotently loading 10,000 records with 0 orphan foreign keys.
+- **Streamlit BI Workspace**: 6 interactive analytical dashboards on port 8501 (Executive KPIs, Carrier SLAs, Warehouse Bottlenecks, Data Warehouse Explorer with custom SQL console, ML Model Benchmarks, and Route Intelligence).
+- **Dynamic URL Configuration**: Centralized client configuration (`frontend/lib/config.ts`) dynamically binding to `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_WS_URL`.
+
+### B. Mock / Simulated Features
+- **GPS Telematics Stream**: The telematics data (speed, waypoint progression, coordinates) is generated using mathematical waypoint interpolation across Indian highway nodes (NH-44, NH-48, NH-65, etc.) rather than live vehicle hardware (OBD-II / AIS-140 GPS devices).
+- **ML Training Dataset**: The machine learning models were trained on 10,000 synthetic shipments (`storage/raw/shipments/synthetic_shipments.csv`) generated to mimic Indian logistics distributions.
+
+### C. Partially Working / Items to Complete for Production
+- **JWT Authentication Dev Bypass**:
+  - *Current Status*: JWT authentication is implemented (`/api/auth/login`, `/api/auth/register`), but the backend dependency `get_current_user` defaults to a demo administrator user when no Bearer token is provided so that development and UI testing work without mandatory login.
+  - *Production Action*: Enforce strict token validation when `APP_ENV=production` by raising HTTP 401 when the `Authorization` header is missing.
+- **Live Weather & Traffic API Integration**:
+  - *Current Status*: Weather (Rainfall, Temperature, Monsoon season) and Traffic (LOW, MEDIUM, HIGH) are generated via simulation algorithms.
+  - *Production Action*: Connect live OpenWeatherMap API and Google Maps / HERE Traffic APIs.
+
+### D. Not Implemented / Planned Future Roadmap
+- **SMS / WhatsApp Driver & Customer Notifications**: Automated notifications via Twilio or Gupshup when delay alerts trigger.
+- **Geofencing Engine**: Dynamic polygon geofences triggering automated arrival/departure events when vehicles cross warehouse boundaries.
+- **Multi-Tenant Organization RBAC**: Separate logistics carrier tenant views from shipper and customer views.
